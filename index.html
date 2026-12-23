@@ -80,7 +80,7 @@ function resolution(){
 function resize(){
  let w=innerWidth,h=innerHeight;portrait=h>w;
  if(portrait)[w,h]=[h,w];
- screenScale=portrait?min(h/1600,w/900):min(w/1600,h/900);
+ screenScale=(portrait?min(h/1600,w/900):min(w/1600,h/900))*(portrait?0.88:0.98);
  card.style.transform='translate(-50%,-50%) rotate('+(portrait?90:0)+'deg) scale('+screenScale+')';
  baseW=cap(Math.round(1600*screenScale*(devicePixelRatio||1)),960,2240);
  for(let c of [gifts,sky]){c.width=baseW;c.height=Math.round(baseW*9/16);c.getContext('2d').setTransform(baseW/1600,0,0,baseW/1600,0,0)}
