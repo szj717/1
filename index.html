@@ -81,7 +81,7 @@ function resize(){
  let w=innerWidth,h=innerHeight;portrait=h>w;
  if(portrait)[w,h]=[h,w];
  screenScale=(portrait?min(h/1600,w/900):min(w/1600,h/900))*(portrait?0.6:0.92);
- card.style.left='0';card.style.top='0';card.style.transform='translate('+(w/2)+'px,'+(h/2)+'px) rotate('+(portrait?90:0)+'deg) scale('+screenScale+') translate(-800px,-450px)';
+ card.style.left='0';card.style.top='0';card.style.transformOrigin='0 0';card.style.transform='translate('+(w/2)+'px,'+(h/2)+'px) rotate('+(portrait?90:0)+'deg) scale('+screenScale+') translate(-800px,-450px)';
  baseW=cap(Math.round(1600*screenScale*(devicePixelRatio||1)),960,2240);
  for(let c of [gifts,sky]){c.width=baseW;c.height=Math.round(baseW*9/16);c.getContext('2d').setTransform(baseW/1600,0,0,baseW/1600,0,0)}
  resolution();
