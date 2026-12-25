@@ -96,15 +96,21 @@ if(window.visualViewport)visualViewport.addEventListener('resize',resize);
 addEventListener('DOMContentLoaded',resize);addEventListener('load',resize);
 setTimeout(resize,300);setTimeout(resize,1000);setTimeout(resize,2500);
 function cursor(e){return portrait?[e.clientY,-e.clientX]:[e.clientX,e.clientY]}
-let lastPos,lastTap=0,lastCamTry=0,pointers=0;
+let lastPos,lastTap=0,lastCamTry=0,pointers=0,lastSwitch=0;
+function switchMode(){
+ const now=performance.now();
+ if(now-lastSwitch<600)return;
+ lastSwitch=now;mode=mode==='tree'?'cloud':mode==='cloud'?'heart':'tree';
+}
 addEventListener('pointerdown',e=>{
  holding=true;lastPos=cursor(e);vx=0;playMusic();pointers++;
  const now=performance.now();
  if(pointers===2){current=(current+1)%palettes.length}
- else if(now-lastTap<380){mode=mode==='tree'?'cloud':mode==='cloud'?'heart':'tree';lastTap=0}
+ else if(now-lastTap<650){switchMode();lastTap=0}
  else lastTap=now;
  if(typeof failedHands!=='undefined'&&failedHands&&now-lastCamTry>9000){lastCamTry=now;failedHands=false;camera()}
 });
+addEventListener('dblclick',e=>{e.preventDefault();switchMode()});
 addEventListener('pointermove',e=>{if(!holding)return;const p=cursor(e),dx=(p[0]-lastPos[0])/screenScale;drag+=dx*.007;vx=dx*.0015;tilt=cap(tilt+(p[1]-lastPos[1])*.00074,-.11,.135);lastPos=p});
 for(let k of ['pointerup','pointercancel'])addEventListener(k,()=>{pointers=max(0,pointers-1);if(!pointers)holding=false});
 addEventListener('blur',()=>{holding=false;pointers=0});
