@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#000">
 <title>冬日来信 · Merry Christmas</title>
 <script>
@@ -77,16 +77,24 @@ function resolution(){
  surface.width=w;surface.height=w*9/16;
  if(gl)gl.viewport(0,0,w,w*9/16);
 }
+let lastVW=0,lastVH=0;
 function resize(){
- let w=innerWidth,h=innerHeight;portrait=h>w;
- if(portrait)[w,h]=[h,w];
- screenScale=min(w/1600,h/900);
+ let vw=window.visualViewport?visualViewport.width:innerWidth;
+ let vh=window.visualViewport?visualViewport.height:innerHeight;
+ if(!vw||!vh)return;
+ lastVW=vw;lastVH=vh;
+ portrait=vh>vw;
+ screenScale=portrait?min(vw/900,vh/1600):min(vw/1600,vh/900);
+ card.style.left='50%';card.style.top='50%';card.style.transformOrigin='center';
  card.style.transform='translate(-50%,-50%) rotate('+(portrait?90:0)+'deg) scale('+screenScale+')';
  baseW=cap(Math.round(1600*screenScale*(devicePixelRatio||1)),960,2240);
  for(let c of [gifts,sky]){c.width=baseW;c.height=Math.round(baseW*9/16);c.getContext('2d').setTransform(baseW/1600,0,0,baseW/1600,0,0)}
  resolution();
 }
-resize();addEventListener('resize',resize);
+resize();addEventListener('resize',resize);addEventListener('orientationchange',()=>setTimeout(resize,60));
+if(window.visualViewport)visualViewport.addEventListener('resize',resize);
+addEventListener('DOMContentLoaded',resize);addEventListener('load',resize);
+setTimeout(resize,300);setTimeout(resize,1000);setTimeout(resize,2500);
 function cursor(e){return portrait?[e.clientY,-e.clientX]:[e.clientX,e.clientY]}
 let lastPos;
 addEventListener('pointerdown',e=>{holding=true;lastPos=cursor(e);vx=0;playMusic()});
@@ -850,6 +858,9 @@ document.addEventListener('visibilitychange',()=>{
 
 let previous=0,frames=0,elapsed=0,good=0;
 function frame(now){
+ let vw=window.visualViewport?visualViewport.width:innerWidth;
+ let vh=window.visualViewport?visualViewport.height:innerHeight;
+ if(vw&&vh&&(Math.abs(vw-lastVW)>1||Math.abs(vh-lastVH)>1))resize();
  let delta=previous?(now-previous)/1000:0;previous=now;
  if(delta>2)delta=.033;
  const dt=min(delta,.47);
