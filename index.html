@@ -96,10 +96,18 @@ if(window.visualViewport)visualViewport.addEventListener('resize',resize);
 addEventListener('DOMContentLoaded',resize);addEventListener('load',resize);
 setTimeout(resize,300);setTimeout(resize,1000);setTimeout(resize,2500);
 function cursor(e){return portrait?[e.clientY,-e.clientX]:[e.clientX,e.clientY]}
-let lastPos;
-addEventListener('pointerdown',e=>{holding=true;lastPos=cursor(e);vx=0;playMusic()});
+let lastPos,lastTap=0,lastCamTry=0,pointers=0;
+addEventListener('pointerdown',e=>{
+ holding=true;lastPos=cursor(e);vx=0;playMusic();pointers++;
+ const now=performance.now();
+ if(pointers===2){current=(current+1)%palettes.length}
+ else if(now-lastTap<380){mode=mode==='tree'?'cloud':mode==='cloud'?'heart':'tree';lastTap=0}
+ else lastTap=now;
+ if(typeof failedHands!=='undefined'&&failedHands&&now-lastCamTry>9000){lastCamTry=now;failedHands=false;camera()}
+});
 addEventListener('pointermove',e=>{if(!holding)return;const p=cursor(e),dx=(p[0]-lastPos[0])/screenScale;drag+=dx*.007;vx=dx*.0015;tilt=cap(tilt+(p[1]-lastPos[1])*.00074,-.11,.135);lastPos=p});
-for(let k of ['pointerup','pointercancel','blur'])addEventListener(k,()=>holding=false);
+for(let k of ['pointerup','pointercancel'])addEventListener(k,()=>{pointers=max(0,pointers-1);if(!pointers)holding=false});
+addEventListener('blur',()=>{holding=false;pointers=0});
 const textLines=[
  '// noel.js',
  'const winter = {',
@@ -753,13 +761,13 @@ function recognize(hands,ratio){
   if(dist(a[8],b[8])<D*.78&&dist(a[4],b[4])<D*.8&&dist(a[8],a[4])>D*.58&&dist(b[8],b[4])>D*.58)return 'heart';
  }
  const p=hands[0],D=palm(p);
- const raised=[8,12,16,20].map(j=>dist(p[0],p[j])>dist(p[0],p[j-2])+D*.135&&dist(p[j],p[j-3])>D*.48);
+ const raised=[8,12,16,20].map(j=>dist(p[0],p[j])>dist(p[0],p[j-2])+D*.07&&dist(p[j],p[j-3])>D*.36);
  const [a,b,c,d]=raised;
  const pinch=dist(p[4],p[8])/D;
- if(!b&&!c&&!d&&pinch<.51&&dist(p[0],p[8])>1.04*D&&dist(p[4],p[9])>.46*D)return 'heart';
- if(a&&b&&!c&&!d&&dist(p[8],p[12])>.35*D)return 'peace';
- if(a&&b&&c&&d&&pinch>.57)return 'open';
- if(raised.every(v=>!v)&&dist(p[8],p[5])<D*.8)return 'fist';
+ if(!b&&!c&&!d&&pinch<.64&&dist(p[0],p[8])>.92*D&&dist(p[4],p[9])>.38*D)return 'heart';
+ if(a&&b&&!c&&!d&&dist(p[8],p[12])>.22*D)return 'peace';
+ if(a&&b&&c&&d&&pinch>.42)return 'open';
+ if(raised.filter(v=>v).length<=1&&dist(p[8],p[5])<D*1.05)return 'fist';
  return '';
 }
 function observe(hands,ratio){
@@ -769,12 +777,12 @@ function observe(hands,ratio){
  let x=0,y=0;
  for(let p of hands)for(let i of [0,5,9,13,17]){x+=p[i].x;y+=p[i].y}
  x=.5-x/(hands.length*5);y=.5-y/(hands.length*5);
- handX=cap((portrait?-y:x)*300,-93,93);handY=cap((portrait?x:y)*137,-43,43);
+ handX=cap((portrait?-y:x)*400,-125,125);handY=cap((portrait?x:y)*190,-58,58);
  let a=recognize(hands,ratio);
  if(a!==candidate){candidate=a;since=now}
  if(!a){if(!released)released=now;if(now-released>224)latched='';return}
  released=0;
- if(t<15.1||now-since<150||a===latched||now-lastAction<480)return;
+ if(t<7||now-since<85||a===latched||now-lastAction<330)return;
  latched=a;lastAction=now;
  if(a==='peace')current=(current+1)%palettes.length;
  if(a==='heart')mode=mode==='heart'?'tree':'heart';
@@ -798,7 +806,7 @@ function localModel(){
     self.exports={};importScripts(script);
     det=await self.exports.HandLandmarker.createFromOptions({wasmLoaderPath:lib,wasmBinaryPath:bin},{
      baseOptions:{modelAssetBuffer:model,delegate:'CPU'},runningMode:'VIDEO',numHands:2,
-     minHandDetectionConfidence:.48,minHandPresenceConfidence:.48,minTrackingConfidence:.5
+     minHandDetectionConfidence:.32,minHandPresenceConfidence:.32,minTrackingConfidence:.35
     });
     [script,lib,bin].forEach(u=>URL.revokeObjectURL(u));postMessage({ready:true});
    }else if(data.frame){
@@ -825,7 +833,7 @@ async function camera(){
  if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia||!window.DecompressionStream||!window.OffscreenCanvas||!window.createImageBitmap){failedHands=true;return}
  starting=true;const job=++session;
  try{
-  const device=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'user'},width:{ideal:640},height:{ideal:480},frameRate:{ideal:20,max:30}},audio:false});
+  const device=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'user'},width:{ideal:480},height:{ideal:360},frameRate:{ideal:24,max:30}},audio:false});
   if(job!==session||document.hidden){device.getTracks().forEach(track=>track.stop());return}
   stream=device;video=document.createElement('video');video.muted=true;video.playsInline=true;
   video.srcObject=stream;await video.play();if(job!==session)return;
@@ -846,7 +854,7 @@ async function camera(){
      tracker.postMessage({frame,ms:performance.now()},[frame]);
     }catch(e){tracking=false}
    }
-   poll=setTimeout(sample,72);
+   poll=setTimeout(sample,45);
   }
  }catch(e){if(job===session)handsError(e)}
 }
@@ -875,8 +883,8 @@ function frame(now){
   }
  }
  if(!holding){vx=cap(vx,-.19,.19);drag+=vx*min(dt,.042)*42;vx*=exp(-5.4*dt);tilt*=exp(-1.36*dt);turn+=CONFIG.rotation*dt*CONFIG.speed}
- const near=lastSeen>0&&now-lastSeen<590&&t>15;
- let smoothMove=1-exp(-dt*(near?7:2.5));
+ const near=lastSeen>0&&now-lastSeen<700&&t>7;
+ let smoothMove=1-exp(-dt*(near?10:2.5));
  tx=mix(tx,near?handX:0,smoothMove);ty=mix(ty,near?handY:0,smoothMove);
  angle=.25+turn+drag+tx*.007;
  elev=.115+.040*sin(.37*t)+tilt+ty*.00097;
@@ -885,7 +893,7 @@ function frame(now){
  if(cloud<.00004)cloud=0;if(love<.00004)love=0;
  for(let i=0;i<3;i++)for(let j=0;j<3;j++)tint[i][j]=mix(tint[i][j],palettes[current][i][j],zoom);
  const hint=$('hint');
- const msg=t>15.55&&activeHands&&now-lastSeen>1900?'把手放在镜头前，试试握拳或张开手掌':failedHands&&t>15.55&&t<21?'摄像头未启用，轻轻滑动可旋转':'';
+ const msg=t>8&&t<30?(activeHands&&now-lastSeen>1900?'把手放在镜头前：张掌散开 · 握拳聚拢 · 比耶换色':failedHands?'点一下屏幕开启摄像头 · 滑动旋转 · 双击切换形态':'滑动旋转 · 双击切换形态 · 双指点按换色'):'';
  if(msg&&hint.textContent!==msg)hint.textContent=msg;
  hint.style.opacity=msg?'1':'0';
  drawStage();particleFrame();write(t);
